@@ -127,15 +127,13 @@ func resourceADGroupToOUCreate(d *schema.ResourceData, meta interface{}) error {
 			// find next available gidNumber
 			err, next_available_gid := find_next_gidNumber(dnOfGroup, client, auto_gid_min, auto_gid_max)
 			if err != nil {
-				fmt.Errorf("%w", err)
-				return fmt.Errorf("[ERROR] Error while searching for next available gidNumber. %s", err)
+				return fmt.Errorf("[ERROR] Error while searching for next available gidNumber. %w", err)
 			}
 			log.Printf("[DEBUG] Received %d as next available.", next_available_gid)
 			// try updating the group with it
 			err = update_gidNumber(dnOfGroup, client, next_available_gid)
 			if err != nil {
-				fmt.Errorf("%w", err)
-				return fmt.Errorf("[ERROR] Error while updating gidNumber of group. %s", err)
+				return fmt.Errorf("[ERROR] Error while updating gidNumber of group. %w", err)
 			}
 			d.Set("auto_gid_number", next_available_gid)
 			// wait a moment for things to stick
@@ -143,8 +141,7 @@ func resourceADGroupToOUCreate(d *schema.ResourceData, meta interface{}) error {
 			// check for duplicates will return false and break the loop if no dups found
 			err, duplicate_check = find_duplicate_gidNumber(dnOfGroup, client, next_available_gid, auto_gid_min, auto_gid_max)
 			if err != nil {
-				fmt.Errorf("%w", err)
-				return fmt.Errorf("[ERROR] Error while checking for duplicate gidNumbers %s", err)
+				return fmt.Errorf("[ERROR] Error while checking for duplicate gidNumbers %w", err)
 			}
 			// if we got a duplicate, wait, and to the top try again
 			if duplicate_check {
@@ -175,41 +172,40 @@ func resourceADGroupToOURead(d *schema.ResourceData, meta interface{}) error {
 	log.Printf("[DEBUG] Searching the Group from the AD : %s ", groupName)
 
 	searchRequest := ldap.NewSearchRequest(
-		dnOfGroup,                                           // The base dn to search
+		dnOfGroup, // The base dn to search
 		ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 0, 0, false,
-		"(&(objectClass=Group)(cn="+groupName+"))",          // The filter to apply
-		[]string{"dn", "cn", "description", "wWWHomePage"},  // A list attributes to retrieve
+		"(&(objectClass=Group)(cn="+groupName+"))",         // The filter to apply
+		[]string{"dn", "cn", "description", "wWWHomePage"}, // A list attributes to retrieve
 		nil,
 	)
-
 
 	sr, err := client.Search(searchRequest)
 	if err != nil {
 		log.Printf("[ERROR] Error while searching a Group : %s ", err)
 		return fmt.Errorf("Error while searching a Group : %s", err)
 	}
-	
+
 	fmt.Println("[ERROR] Found " + strconv.Itoa(len(sr.Entries)) + " Entries")
 
 	for _, entry := range sr.Entries {
 		if err := d.Set("auto_gid", d.Get("auto_gid").(bool)); err != nil {
 			return fmt.Errorf("error setting auto_gid: %s", err)
 		}
-		
+
 		fmt.Printf("%s: %v\n", entry.DN, entry.GetAttributeValue("cn"))
 
 		description := entry.GetAttributeValue("description")
 		wwwHomePage := entry.GetAttributeValue("wWWHomePage")
-	
+
 		err = d.Set("description", description)
 		if err != nil {
-		  return fmt.Errorf("error setting description: %s", err)
-        }
+			return fmt.Errorf("error setting description: %s", err)
+		}
 
 		err = d.Set("www_home_page", wwwHomePage)
 		if err != nil {
-		  return fmt.Errorf("error setting www_home_page: %s", err)
-        }
+			return fmt.Errorf("error setting www_home_page: %s", err)
+		}
 	}
 
 	if len(sr.Entries) == 0 {

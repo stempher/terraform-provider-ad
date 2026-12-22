@@ -39,6 +39,17 @@ provider "ad" {
   ip             = var.ad_server_ip
 }
 
+# Configure the Active Directory Provider over LDAPS (port 636)
+provider "ad" {
+  domain             = var.ad_server_domain
+  user               = var.ad_server_user
+  password           = var.ad_server_password
+  url                = "ldaps://dc01.example.com:636"
+  transport_security = "ssl"
+  ca_cert            = file("ca-bundle.pem")
+  tls_server_name    = "dc01.example.com"
+}
+
 # Add computer to Active Directory
 resource "ad_computer" "foo" {
   domain        = var.ad_domain
